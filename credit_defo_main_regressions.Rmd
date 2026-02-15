@@ -1,0 +1,134 @@
+---
+title: "Credit-Deforestation Research"
+author: "Patricia G. C. Ruggiero"
+date: "13/02/2026"
+output: 
+  html_document:
+    toc: true
+    theme: united 
+---
+
+## FIVE Conditions tested for AMAZON (2011 - 2017)
+
+<br/>
+
+### Conditions classified by: land use & stability, municipal area and land occupation
+
+<br/>
+
+## Unweighted (Manuscript Tablea 1 and 2)
+
+<!--Deforestation - the conversion of forest into pasture or agricultural areas -->
+
+```{r setup, include=FALSE, echo=FALSE}
+#########
+#Library
+#########
+library(summarytools)
+library(fixest)
+library(modelsummary)
+
+load("panel_credit_defo_amazon.Rdata")
+load("panel_filter_am.Rdata")
+
+panel <- panel[panel$codigo %in% am50_munis_filt, ]
+#panel <- panel[!panel$codigo %in% capitais_am, ]
+#panel <- panel[!panel$codigo %in% m_cost, ]
+#panel <- panel[!panel$codigo==1500602, ] #tira Altamira que é o maior município
+
+#Observed period + base year
+y0 <- c(2010:2017)
+panel0 <- panel[panel$year %in% y0, ]
+
+#Time trend variable
+panel0$tt <- panel0$year-2010
+
+#Cria variáveis
+panel0$UF_year <- interaction(panel0$UF, panel0$year)
+
+#Observed period only
+y1 <- c(2011:2017)
+panel1 <- panel0[panel0$year %in% y1, ]
+
+```
+
+
+<br/>
+
+#### Number of units
+
+```{r, echo=FALSE}
+df1 <- panel1[panel1$year==2011, ]
+freq(df1$conditions, plain.ascii = FALSE, report.nas = FALSE, style = "rmarkdown")
+```
+
+<br/>
+
+
+### OLS for Agri credit
+
+
+```{r}
+m1a <- feols(log_defo_agro ~  log_cred_agri + i(conditions, log_cred_agri, 1) + prec + densi_pop + I(densi_pop^2),
+          fixef = c("codigo"),
+          data = panel1,
+          panel.id = c("codigo", "year"))
+esttable(m1a)
+```
+
+
+### IV for Agri credit
+
+```{r}
+m1a_ivtt <- feols(log_defo_agro ~ prec + densi_pop + I(densi_pop^2) + i(UF, tt) | log_cred_agri + i(conditions, log_cred_agri, 1) ~ zi_agri + i(conditions, zi_agri, 1),
+          fixef = c("codigo"),
+          data = panel1,
+          panel.id = c("codigo", "year"))
+esttable(m1a_ivtt)
+
+```
+
+#### First stage for agri credit
+
+```{r}
+esttable(m1a_ivtt$iv_first_stage)
+```
+
+```{r}
+fitstat(m1a_ivtt, "ivf")
+```
+
+
+### OLS for Cattle credit
+
+
+```{r}
+m1p <- feols(log_defo_pasto ~  log_cred_pecu + i(conditions, log_cred_pecu, 1) + prec + densi_pop + I(densi_pop^2),
+          fixef = c("codigo"),
+          data = panel1,
+          panel.id = c("codigo", "year"))
+esttable(m1p)
+```
+
+
+### IV for Cattle credit
+
+```{r}
+m1p_ivtt <- feols(log_defo_pasto ~ prec + densi_pop + I(densi_pop^2) + i(UF, tt) | log_cred_pecu + i(conditions, log_cred_pecu, 1) ~ zi_pecu + i(conditions, zi_pecu, 1),
+          fixef = c("codigo"),
+          data = panel1,
+          panel.id = c("codigo", "year"))
+esttable(m1p_ivtt)
+
+```
+
+#### First stage for cattle credit
+
+```{r}
+esttable(m1p_ivtt$iv_first_stage)
+```
+
+```{r}
+fitstat(m1p_ivtt, "ivf")
+```
+
